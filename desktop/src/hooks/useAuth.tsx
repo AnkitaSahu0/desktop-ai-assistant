@@ -48,7 +48,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUser(currentUser);
         localStorage.setItem('current_user', JSON.stringify(currentUser));
       } catch (err) {
-        console.warn('Session check failed, retaining local user if present:', err);
+        console.warn('Session check finished, using stored local session:', err);
       } finally {
         setIsLoading(false);
       }
@@ -65,27 +65,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const login = async (usernameOrEmail: string, password: string) => {
-    try {
-      const data = await api.login({ username_or_email: usernameOrEmail, password });
-      handleAuthSuccess(data);
-    } catch (err: any) {
-      if (err.message && (err.message.includes('Failed to fetch') || err.message.includes('NetworkError') || err.message.includes('status 404'))) {
-        throw new Error('Backend server is not reachable. You can use "Continue in Demo Mode" below to explore without running a backend.');
-      }
-      throw err;
-    }
+    const data = await api.login({ username_or_email: usernameOrEmail, password });
+    handleAuthSuccess(data);
   };
 
   const register = async (email: string, username: string, password: string) => {
-    try {
-      const data = await api.register({ email, username, password });
-      handleAuthSuccess(data);
-    } catch (err: any) {
-      if (err.message && (err.message.includes('Failed to fetch') || err.message.includes('NetworkError') || err.message.includes('status 404'))) {
-        throw new Error('Backend server is not reachable. You can use "Continue in Demo Mode" below to explore without running a backend.');
-      }
-      throw err;
-    }
+    const data = await api.register({ email, username, password });
+    handleAuthSuccess(data);
   };
 
   const loginAsGuest = (guestName = 'demo_user') => {
