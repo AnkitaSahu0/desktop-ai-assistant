@@ -15,8 +15,8 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message, isStreamingCu
 
   if (isSystem) {
     return (
-      <div className="flex justify-center my-2">
-        <div className="px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-xs text-slate-400">
+      <div className="flex justify-center my-2 px-2">
+        <div className="px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-[11px] sm:text-xs text-slate-400 text-center">
           {message.content}
         </div>
       </div>
@@ -25,27 +25,27 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message, isStreamingCu
 
   return (
     <div
-      className={`flex items-start gap-3.5 my-4 px-2 select-text ${
+      className={`flex items-start gap-2 sm:gap-3.5 my-3 sm:my-4 px-1 sm:px-2 select-text ${
         isUser ? 'justify-end' : 'justify-start'
       }`}
     >
       {/* Assistant Avatar */}
       {!isUser && (
-        <div className="w-8 h-8 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0 mt-0.5 shadow-sm">
-          <Bot className="w-4 h-4" />
+        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0 mt-0.5 shadow-sm">
+          <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
         </div>
       )}
 
       {/* Bubble Container */}
       <div
-        className={`relative max-w-[85%] md:max-w-[75%] rounded-2xl p-4 shadow-md transition-all ${
+        className={`relative max-w-[92%] sm:max-w-[82%] md:max-w-[75%] rounded-2xl p-3 sm:p-4 shadow-md transition-all ${
           isUser
             ? 'bg-indigo-600 text-white rounded-tr-none'
             : 'bg-slate-900 border border-slate-800 text-slate-100 rounded-tl-none'
         }`}
       >
         {/* Message Content with Markdown */}
-        <div className="text-sm leading-relaxed overflow-x-auto space-y-2">
+        <div className="text-xs sm:text-sm leading-relaxed overflow-x-auto space-y-2">
           {isUser ? (
             <p className="whitespace-pre-wrap">{message.content}</p>
           ) : (
@@ -60,7 +60,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message, isStreamingCu
                   if (isInline) {
                     return (
                       <code
-                        className="px-1.5 py-0.5 rounded bg-slate-950/70 border border-slate-800 text-indigo-300 font-mono text-xs"
+                        className="px-1.5 py-0.5 rounded bg-slate-950/70 border border-slate-800 text-indigo-300 font-mono text-[11px] sm:text-xs"
                         {...props}
                       >
                         {children}
@@ -87,7 +87,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message, isStreamingCu
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-indigo-400 hover:text-indigo-300 underline font-medium"
+                      className="text-indigo-400 hover:text-indigo-300 underline font-medium break-all"
                     >
                       {children}
                     </a>
@@ -137,8 +137,8 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message, isStreamingCu
 
       {/* User Avatar */}
       {isUser && (
-        <div className="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0 mt-0.5 shadow-sm">
-          <User className="w-4 h-4" />
+        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0 mt-0.5 shadow-sm">
+          <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
         </div>
       )}
     </div>
@@ -156,12 +156,12 @@ const CodeBlock: React.FC<{ language: string; value: string }> = ({ language, va
   };
 
   return (
-    <div className="relative my-3 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-slate-900 border-b border-slate-800 text-[11px] font-mono text-slate-400">
-        <span className="uppercase font-semibold">{language}</span>
+    <div className="relative my-2.5 sm:my-3 rounded-xl overflow-hidden border border-slate-800 bg-slate-950 max-w-full">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-slate-900 border-b border-slate-800 text-[10px] sm:text-[11px] font-mono text-slate-400">
+        <span className="uppercase font-semibold tracking-wide">{language}</span>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1 text-slate-400 hover:text-slate-200 transition-colors"
+          className="flex items-center gap-1 text-slate-400 hover:text-slate-200 transition-colors p-1"
         >
           {copied ? (
             <>
@@ -176,7 +176,7 @@ const CodeBlock: React.FC<{ language: string; value: string }> = ({ language, va
           )}
         </button>
       </div>
-      <pre className="p-3.5 overflow-x-auto text-xs text-slate-200 leading-relaxed font-mono">
+      <pre className="p-2.5 sm:p-3.5 overflow-x-auto text-[11px] sm:text-xs text-slate-200 leading-relaxed font-mono">
         <code>{value}</code>
       </pre>
     </div>

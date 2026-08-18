@@ -34,6 +34,7 @@ export const App: React.FC = () => {
   });
 
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -402,10 +403,10 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">
+    <div className="flex h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans relative">
       {!isAuthenticated && <AuthModal />}
 
-      {/* Main Sidebar */}
+      {/* Responsive Sidebar (Desktop + Mobile slide-over drawer) */}
       <Sidebar
         conversations={conversations}
         activeId={activeConversationId}
@@ -413,6 +414,8 @@ export const App: React.FC = () => {
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
         isLoading={isLoadingConversations}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
 
       {/* Main Content Area */}
@@ -423,6 +426,8 @@ export const App: React.FC = () => {
           reconnectAttempt={reconnectAttempt}
           provider={settings.provider}
           model={settings.model}
+          isMobileSidebarOpen={isMobileSidebarOpen}
+          onToggleMobileSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onReconnect={reconnectNow}
           onRenameConversation={handleRenameConversation}
