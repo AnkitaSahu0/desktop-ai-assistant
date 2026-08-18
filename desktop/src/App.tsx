@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from './hooks/useAuth';
 import { useWebSocket } from './hooks/useWebSocket';
 import { AppSettings, Conversation, Message } from './types';
 import { api, getBaseUrl } from './services/api';
+import { generateClientAIResponse } from './services/clientGenerator';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ChatArea } from './components/ChatArea';
@@ -12,7 +13,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { AlertCircle, AlertTriangle } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading, isDemoMode } = useAuth();
 
   // Application Settings
   const [settings, setSettings] = useState<AppSettings>(() => {
@@ -37,8 +38,11 @@ export const App: React.FC = () => {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [streamingText, setStreamingText] = useState<string>('');
+  const [isClientStreaming, setIsClientStreaming] = useState<boolean>(false);
   const [isLoadingConversations, setIsLoadingConversations] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ type: 'error' | 'warning'; text: string } | null>(null);
+
+  const clientStreamTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Show transient banner
   const showBanner = (text: string, type: 'error' | 'warning' = 'error', durationMs = 6000) => {
@@ -51,27 +55,60 @@ export const App: React.FC = () => {
     if (!isAuthenticated) return;
     setIsLoadingConversations(true);
     try {
-      const list = await api.listConversations();
-      setConversations(list);
-      if (list.length > 0 && !activeConversationId) {
-        setActiveConversationId(list[0].id);
+      if (isDemoMode) {
+        const localConvsStr = localStorage.getItem('demo_conversations');
+        const localList: Conversation[] = localConvsStr ? JSON.parse(localConvsStr) : [];
+        if (localList.length === 0) {
+          const defaultConv: Conversation = {
+            id: 'demo-conv-1',
+            title: 'Getting Started',
+            user_id: user?.id || 'demo',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+          localList.push(defaultConv);
+          localStorage.setItem('demo_conversations', JSON.stringify(localList));
+        }
+        setConversations(localList);
+        if (!activeConversationId && localList.length > 0) {
+          setActiveConversationId(localList[0].id);
+        }
+      } else {
+        const list = await api.listConversations();
+        setConversations(list);
+        if (list.length > 0 && !activeConversationId) {
+          setActiveConversationId(list[0].id);
+        }
       }
     } catch (err: any) {
-      console.warn('Failed to load conversations:', err);
+      console.warn('Failed to load conversations from backend, using local storage:', err);
     } finally {
       setIsLoadingConversations(false);
     }
-  }, [isAuthenticated, activeConversationId]);
+  }, [isAuthenticated, isDemoMode, user, activeConversationId]);
 
   // Load messages for active conversation
   const loadActiveConversationMessages = useCallback(async (convId: string) => {
-    try {
-      const details = await api.getConversation(convId);
-      setMessages(details.messages);
-    } catch (err: any) {
-      console.warn(`Failed to load messages for conversation ${convId}:`, err);
+    if (isDemoMode) {
+      const stored = localStorage.getItem(`demo_msgs_${convId}`);
+      if (stored) {
+        try {
+          setMessages(JSON.parse(stored));
+        } catch {
+          setMessages([]);
+        }
+      } else {
+        setMessages([]);
+      }
+    } else {
+      try {
+        const details = await api.getConversation(convId);
+        setMessages(details.messages);
+      } catch (err: any) {
+        console.warn(`Failed to load messages for conversation ${convId}:`, err);
+      }
     }
-  }, []);
+  }, [isDemoMode]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -145,20 +182,20 @@ export const App: React.FC = () => {
   }, [activeConversationId, loadConversations, loadActiveConversationMessages]);
 
   // WebSocket Hook integration
-  const token = isAuthenticated ? localStorage.getItem('access_token') : null;
+  const token = isAuthenticated && !isDemoMode ? localStorage.getItem('access_token') : null;
   const handleRateLimited = useCallback((msg: string, retryAfter: number) => {
     showBanner(msg, 'warning');
   }, []);
   const handleWSError = useCallback((err: string) => {
-    showBanner(err, 'error');
+    console.warn('WS error notice:', err);
   }, []);
 
   const {
     connectionState,
     reconnectAttempt,
-    isStreaming,
+    isStreaming: isWSStreaming,
     sendMessage,
-    stopGeneration,
+    stopGeneration: stopWSGeneration,
     reconnectNow,
   } = useWebSocket({
     token,
@@ -170,60 +207,143 @@ export const App: React.FC = () => {
     onSyncEvent: handleSyncEvent,
   });
 
+  const effectiveIsStreaming = isWSStreaming || isClientStreaming;
+  const effectiveConnectionState = isDemoMode ? 'connected' : connectionState;
+
   // Start new conversation
   const handleNewConversation = async () => {
-    try {
-      const newConv = await api.createConversation('New Conversation');
-      setConversations((prev) => [newConv, ...prev]);
+    if (isDemoMode) {
+      const newConv: Conversation = {
+        id: `demo-conv-${Date.now()}`,
+        title: 'New Conversation',
+        user_id: user?.id || 'demo',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      const updated = [newConv, ...conversations];
+      setConversations(updated);
+      localStorage.setItem('demo_conversations', JSON.stringify(updated));
       setActiveConversationId(newConv.id);
       setMessages([]);
-    } catch (err: any) {
-      showBanner(err.message || 'Failed to create conversation');
+    } else {
+      try {
+        const newConv = await api.createConversation('New Conversation');
+        setConversations((prev) => [newConv, ...prev]);
+        setActiveConversationId(newConv.id);
+        setMessages([]);
+      } catch (err: any) {
+        showBanner(err.message || 'Failed to create conversation');
+      }
     }
   };
 
   // Delete conversation
   const handleDeleteConversation = async (id: string) => {
-    try {
-      await api.deleteConversation(id);
-      setConversations((prev) => prev.filter((c) => c.id !== id));
+    if (isDemoMode) {
+      const remaining = conversations.filter((c) => c.id !== id);
+      setConversations(remaining);
+      localStorage.setItem('demo_conversations', JSON.stringify(remaining));
+      localStorage.removeItem(`demo_msgs_${id}`);
       if (activeConversationId === id) {
-        const remaining = conversations.filter((c) => c.id !== id);
         setActiveConversationId(remaining.length > 0 ? remaining[0].id : null);
       }
-    } catch (err: any) {
-      showBanner(err.message || 'Failed to delete conversation');
+    } else {
+      try {
+        await api.deleteConversation(id);
+        setConversations((prev) => prev.filter((c) => c.id !== id));
+        if (activeConversationId === id) {
+          const remaining = conversations.filter((c) => c.id !== id);
+          setActiveConversationId(remaining.length > 0 ? remaining[0].id : null);
+        }
+      } catch (err: any) {
+        showBanner(err.message || 'Failed to delete conversation');
+      }
     }
   };
 
   // Rename conversation
   const handleRenameConversation = async (newTitle: string) => {
     if (!activeConversationId) return;
-    try {
-      const updated = await api.updateConversationTitle(activeConversationId, newTitle);
-      setConversations((prev) =>
-        prev.map((c) => (c.id === activeConversationId ? { ...c, title: updated.title } : c))
-      );
-    } catch (err: any) {
-      showBanner(err.message || 'Failed to rename conversation');
+    if (isDemoMode) {
+      const updated = conversations.map((c) => (c.id === activeConversationId ? { ...c, title: newTitle } : c));
+      setConversations(updated);
+      localStorage.setItem('demo_conversations', JSON.stringify(updated));
+    } else {
+      try {
+        const updated = await api.updateConversationTitle(activeConversationId, newTitle);
+        setConversations((prev) =>
+          prev.map((c) => (c.id === activeConversationId ? { ...c, title: updated.title } : c))
+        );
+      } catch (err: any) {
+        showBanner(err.message || 'Failed to rename conversation');
+      }
     }
   };
 
   // Send message
   const handleSendMessage = (content: string) => {
     const clientMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const currentConvId = activeConversationId || (isDemoMode ? 'demo-conv-1' : '');
 
     // Optimistically add user message to UI
     const userMessage: Message = {
       id: `temp-${Date.now()}`,
-      conversation_id: activeConversationId || '',
+      conversation_id: currentConvId,
       sender: 'user',
       content,
       status: 'completed',
       client_msg_id: clientMsgId,
       created_at: new Date().toISOString(),
     };
-    setMessages((prev) => [...prev, userMessage]);
+
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
+    if (isDemoMode) {
+      localStorage.setItem(`demo_msgs_${currentConvId}`, JSON.stringify(newMessages));
+    }
+
+    // If in Demo Mode or WebSocket offline: stream response client-side
+    if (isDemoMode || connectionState !== 'connected') {
+      setIsClientStreaming(true);
+      setStreamingText('');
+
+      const fullResponse = generateClientAIResponse(content);
+      const words = fullResponse.split(' ');
+      let currentIndex = 0;
+      let accumulated = '';
+
+      clientStreamTimerRef.current = setInterval(() => {
+        if (currentIndex < words.length) {
+          accumulated += (currentIndex > 0 ? ' ' : '') + words[currentIndex];
+          setStreamingText(accumulated);
+          currentIndex++;
+        } else {
+          if (clientStreamTimerRef.current) clearInterval(clientStreamTimerRef.current);
+          setIsClientStreaming(false);
+          setStreamingText('');
+
+          const assistantMsg: Message = {
+            id: `assistant-${Date.now()}`,
+            conversation_id: currentConvId,
+            sender: 'assistant',
+            content: fullResponse,
+            status: 'completed',
+            provider: settings.provider,
+            model: settings.model,
+            created_at: new Date().toISOString(),
+          };
+
+          setMessages((prev) => {
+            const finalMsgs = [...prev, assistantMsg];
+            if (isDemoMode) {
+              localStorage.setItem(`demo_msgs_${currentConvId}`, JSON.stringify(finalMsgs));
+            }
+            return finalMsgs;
+          });
+        }
+      }, 25);
+      return;
+    }
 
     // Send over WebSocket
     sendMessage({
@@ -237,6 +357,30 @@ export const App: React.FC = () => {
       temperature: settings.temperature,
       api_key_override: settings.apiKey || undefined,
     });
+  };
+
+  const stopGeneration = (convId?: string) => {
+    if (clientStreamTimerRef.current) {
+      clearInterval(clientStreamTimerRef.current);
+      clientStreamTimerRef.current = null;
+      setIsClientStreaming(false);
+      setStreamingText((prev) => {
+        if (prev) {
+          const stoppedMsg: Message = {
+            id: `stopped-${Date.now()}`,
+            conversation_id: convId || activeConversationId || '',
+            sender: 'assistant',
+            content: prev,
+            status: 'cancelled',
+            created_at: new Date().toISOString(),
+          };
+          setMessages((msgs) => [...msgs, stoppedMsg]);
+        }
+        return '';
+      });
+    } else {
+      stopWSGeneration(convId);
+    }
   };
 
   const handleSaveSettings = (newSettings: AppSettings) => {
@@ -275,7 +419,7 @@ export const App: React.FC = () => {
       <div className="flex-1 flex flex-col h-full min-w-0 bg-slate-950">
         <Header
           currentConversation={activeConversation}
-          connectionState={connectionState}
+          connectionState={effectiveConnectionState}
           reconnectAttempt={reconnectAttempt}
           provider={settings.provider}
           model={settings.model}
@@ -305,7 +449,7 @@ export const App: React.FC = () => {
         {/* Chat History & Stream Container */}
         <ChatArea
           messages={messages}
-          isStreaming={isStreaming}
+          isStreaming={effectiveIsStreaming}
           streamingContent={streamingText}
           onSendStarterPrompt={handleSendMessage}
         />
@@ -314,8 +458,8 @@ export const App: React.FC = () => {
         <ChatInput
           onSendMessage={handleSendMessage}
           onStopGeneration={() => stopGeneration(activeConversationId || undefined)}
-          isStreaming={isStreaming}
-          disabled={connectionState === 'disconnected'}
+          isStreaming={effectiveIsStreaming}
+          disabled={false}
         />
       </div>
 

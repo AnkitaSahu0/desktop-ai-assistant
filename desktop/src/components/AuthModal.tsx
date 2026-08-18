@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { Bot, Lock, Mail, User, AlertCircle, ArrowRight } from 'lucide-react';
+import { Bot, Lock, Mail, User, AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
 
 export const AuthModal: React.FC = () => {
-  const { login, register } = useAuth();
+  const { login, register, loginAsGuest } = useAuth();
   const [isRegister, setIsRegister] = useState<boolean>(false);
   const [email, setEmail] = useState<string>('');
   const [username, setUsername] = useState<string>('');
@@ -38,6 +38,10 @@ export const AuthModal: React.FC = () => {
     }
   };
 
+  const handleDemoLogin = () => {
+    loginAsGuest(username.trim() || 'demo_user');
+  };
+
   const fillDemo = () => {
     setEmail('demo@assistant.ai');
     setUsername('demo_user');
@@ -65,9 +69,19 @@ export const AuthModal: React.FC = () => {
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-rose-950/50 border border-rose-800/50 flex items-start gap-2.5 text-rose-300 text-sm">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>{error}</span>
+            <div className="p-3.5 rounded-xl bg-rose-950/50 border border-rose-800/50 flex flex-col gap-2 text-rose-300 text-sm">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                <span className="leading-snug">{error}</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleDemoLogin}
+                className="mt-1 self-start px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Continue in Demo Mode</span>
+              </button>
             </div>
           )}
 
@@ -100,7 +114,7 @@ export const AuthModal: React.FC = () => {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder={isRegister ? 'alex_dev' : 'Username or email'}
+                placeholder={isRegister ? 'Ankita' : 'demo_user or email'}
                 required
                 className="w-full bg-slate-950/80 border border-slate-700/70 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors"
               />
@@ -137,6 +151,16 @@ export const AuthModal: React.FC = () => {
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
+          </button>
+
+          {/* Quick Demo Mode Button */}
+          <button
+            type="button"
+            onClick={handleDemoLogin}
+            className="w-full py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700/80 text-indigo-300 hover:text-indigo-200 text-xs font-medium border border-slate-700/60 transition-colors flex items-center justify-center gap-2"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+            <span>🚀 Explore in Demo Mode (No Server Required)</span>
           </button>
         </form>
 
