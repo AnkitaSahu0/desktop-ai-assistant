@@ -1,10 +1,8 @@
 {
-  "buildCommand": "cd desktop && npm install && npm run build",
-  "outputDirectory": "desktop/dist",
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ]
 }
